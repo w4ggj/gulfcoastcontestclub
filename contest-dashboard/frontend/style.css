@@ -786,3 +786,156 @@ select.form-input { appearance: none; cursor: pointer; }
 }
 .donut-legend-label { color: var(--dash-text); font-weight: 600; }
 .donut-legend-val   { color: var(--dash-text-sub); }
+
+/* ── Mobile responsive ─────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+
+  /* ── Public dashboard ── */
+  body {
+    height: auto;
+    min-height: 100dvh;
+    overflow: auto;
+  }
+  .screen {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .dash-header {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 0.75rem 1rem;
+    gap: 0.5rem;
+  }
+  .dash-header-left { gap: 0.6rem; }
+  .dash-logo { height: 28px; }
+  .dash-contest-name { font-size: 1rem; }
+  .dash-callsign { font-size: 0.65rem; }
+  .dash-header-right { gap: 0.75rem; }
+  .hdr-stat-val { font-size: 1.3rem; }
+  .hdr-stat-lbl { font-size: 0.55rem; }
+
+  .dash-main {
+    overflow: auto;
+    position: relative;
+  }
+  .dash-view {
+    position: relative;
+    inset: unset;
+    padding: 0.75rem;
+    overflow: auto;
+  }
+
+  .score-row {
+    flex-wrap: wrap;
+  }
+  .score-tile {
+    flex: 1 1 45%;
+    min-width: 0;
+    padding: 0.6rem;
+  }
+  .score-tile-val { font-size: 1.8rem; }
+  .score-tile-lbl { font-size: 0.7rem; }
+
+  .mid-grid {
+    grid-template-columns: 1fr;
+    overflow: auto;
+    min-height: unset;
+  }
+  .panel {
+    min-height: 250px;
+    overflow: auto;
+  }
+
+  .view-toggle {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .view-btn { font-size: 0.7rem; padding: 4px 8px; }
+
+  .station-card { padding: 0.5rem; }
+  .station-name { font-size: 0.8rem; }
+
+  /* Donut charts: smaller on mobile */
+  .panel-bands-donut, .panel-modes-donut {
+    flex-direction: column;
+    align-items: center;
+  }
+  .donut-circle-wrap {
+    max-width: 180px;
+  }
+  .donut-legend { font-size: 0.85rem; }
+
+  .footer-bar {
+    flex-wrap: wrap;
+    padding: 0.5rem 1rem;
+    gap: 0.25rem;
+  }
+
+  /* ── Admin page ── */
+  .nav-inner {
+    padding: 0 1rem;
+    height: 50px;
+  }
+  .nav-brand img { width: 26px; height: 26px; }
+  .nav-brand-call { font-size: 15px; }
+  .nav-brand-name { font-size: 10px; }
+  .nav-link { font-size: 0.8rem; }
+  .nav-logout { font-size: 0.75rem; padding: 4px 10px; }
+
+  .admin-main { padding: 1rem; }
+  .admin-section-title { font-size: 1.1rem; }
+  .card-title { font-size: 1rem; }
+  .admin-card { padding: 1rem; }
+
+  /* Stack form fields single column */
+  .form-grid {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem;
+  }
+  .form-input, select.form-input {
+    font-size: 16px; /* prevents iOS auto-zoom */
+  }
+
+  /* Contest items: stack vertically */
+  .contest-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .contest-item-actions {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    width: 100%;
+  }
+  .contest-item-name { font-size: 0.9rem; }
+  .contest-item-meta { font-size: 0.75rem; }
+
+  .btn { padding: 0.5rem 1rem; font-size: 0.8rem; }
+  .btn-sm { padding: 0.4rem 0.75rem; font-size: 0.75rem; }
+
+  /* Edit modal full-width */
+  .edit-modal-card {
+    width: 95vw;
+    padding: 1.25rem;
+  }
+
+  /* Login card */
+  .login-card { padding: 1.5rem; width: 90vw; max-width: 340px; }
+
+  /* Live banner */
+  .live-banner {
+    flex-wrap: wrap;
+    padding: 0.6rem 1rem;
+    font-size: 0.85rem;
+  }
+
+  .admin-hint { font-size: 0.8rem; }
+
+  /* Toast: full width on mobile */
+  .toast-area {
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+  }
+}
