@@ -53,6 +53,13 @@ async def _push_row(client, op: str, payload: dict) -> None:
         await client.table("score_snapshots").insert(payload).execute()
     elif op == "upsert_contest":
         await client.table("contests").upsert(payload, on_conflict="id").execute()
+    elif op == "delete_contest":
+        # Remove the contest and its children from Supabase (children first; no
+        # ON DELETE CASCADE on the mirror schema).
+        cid = payload["contest_id"]
+        await client.table("score_snapshots").delete().eq("contest_id", cid).execute()
+        await client.table("contacts").delete().eq("contest_id", cid).execute()
+        await client.table("contests").delete().eq("id", cid).execute()
     else:
         log.warning("Unknown mirror op: %s", op)
 

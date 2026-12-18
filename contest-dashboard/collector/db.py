@@ -244,9 +244,21 @@ def update_contest(conn: sqlite3.Connection, contest_id: int, **fields) -> None:
 
 
 def delete_contest(conn: sqlite3.Connection, contest_id: int) -> None:
-    # Remove the public calendar event too (idempotent; 404 is treated as gone).
+    # Drop any still-pending mirror upserts for this contest first, so a stale
+    # upsert can't re-create it in Supabase/the calendar after we delete it.
+    conn.execute(
+        """
+        DELETE FROM mirror_queue
+        WHERE (operation IN ('upsert_contact','delete_contact','upsert_score','gcal_upsert')
+               AND json_extract(payload, '$.contest_id') = ?)
+           OR (operation = 'upsert_contest' AND json_extract(payload, '$.id') = ?)
+        """,
+        (contest_id, contest_id),
+    )
+    # Propagate the delete everywhere: public calendar + Supabase mirror.
     enqueue_mirror(conn, "gcal_delete", {"contest_id": contest_id})
-    # Delete related rows first (foreign keys)
+    enqueue_mirror(conn, "delete_contest", {"contest_id": contest_id})
+    # Delete local rows (related rows first for foreign keys)
     conn.execute("DELETE FROM config_events WHERE contest_id=?", (contest_id,))
     conn.execute("DELETE FROM stations WHERE contest_id=?", (contest_id,))
     conn.execute("DELETE FROM contacts WHERE contest_id=?", (contest_id,))
