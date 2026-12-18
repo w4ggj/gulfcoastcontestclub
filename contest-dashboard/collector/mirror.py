@@ -17,6 +17,7 @@ from typing import Optional
 
 import sqlite3
 import db
+import gcal
 from config import SUPABASE_URL, SUPABASE_KEY
 
 log = logging.getLogger(__name__)
@@ -62,22 +63,33 @@ async def drain_queue(conn: sqlite3.Connection, *, limit: int = 100) -> int:
     Returns number successfully sent.
     """
     client = await _get_client()
-    if client is None:
+    gcal_ready = gcal.is_configured()
+    # Supabase and Google Calendar share this queue but are independent sinks:
+    # one being off must not strand the other's rows.
+    if client is None and not gcal_ready:
         return 0
 
     rows = db.get_pending_mirror(conn, limit=limit)
     sent = 0
     for row in rows:
+        op = row["operation"]
         try:
             payload = json.loads(row["payload"])
-            await _push_row(client, row["operation"], payload)
+            if op.startswith("gcal_"):
+                if not gcal_ready:
+                    continue  # leave queued until the key file is on the Pi
+                await gcal.push(op, payload)
+            else:
+                if client is None:
+                    continue  # leave queued until Supabase is configured
+                await _push_row(client, op, payload)
             with db.transaction(conn):
                 db.ack_mirror(conn, row["id"])
             sent += 1
         except Exception as e:
             with db.transaction(conn):
                 db.fail_mirror(conn, row["id"], str(e))
-            log.warning("Mirror push failed for id=%d: %s", row["id"], e)
+            log.warning("Mirror push failed for id=%d (%s): %s", row["id"], op, e)
     return sent
 
 
