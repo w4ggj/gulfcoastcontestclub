@@ -34,6 +34,13 @@ DB_PATH: str = os.getenv("DB_PATH", "gccc_contest.db")
 SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
 SUPABASE_KEY: str = os.getenv("SUPABASE_SERVICE_KEY", "")
 
+# ── Google Calendar push (optional — disabled until the key file exists) ────
+# Writes contests to the public GCCC Google Calendar so calendar.html shows
+# them. GCAL_SA_JSON is a service-account key file on the Pi; GCAL_CALENDAR_ID
+# is the calendar to write to. See gcal.py for the one-time setup.
+GCAL_SA_JSON: str = os.getenv("GCAL_SA_JSON", "")
+GCAL_CALENDAR_ID: str = os.getenv("GCAL_CALENDAR_ID", "")
+
 # ── Dashboard rotation ─────────────────────────────────────────────────────
 # Default rotation interval in seconds (20–60 per brief); overridable in UI
 DEFAULT_ROTATION_SECONDS: int = int(os.getenv("ROTATION_SECONDS", "30"))

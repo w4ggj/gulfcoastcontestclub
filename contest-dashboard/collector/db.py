@@ -199,6 +199,26 @@ def _enqueue_contest_mirror(conn: sqlite3.Connection, contest_id: int) -> None:
     enqueue_mirror(conn, "upsert_contest", payload)
 
 
+# Fields snapshotted for the Google Calendar push (see gcal.py).
+_CONTEST_GCAL_COLS = (
+    "name", "year", "location", "contest_type", "notes",
+    "start_utc", "end_utc", "status",
+)
+
+
+def _enqueue_gcal_upsert(conn: sqlite3.Connection, contest_id: int) -> None:
+    """Queue a Google Calendar upsert for this contest. Rides the same
+    mirror_queue as the Supabase mirror; the drain worker (mirror.py) routes
+    gcal_* ops to gcal.push. A no-op if the contest row is gone."""
+    row = conn.execute("SELECT * FROM contests WHERE id=?", (contest_id,)).fetchone()
+    if row is None:
+        return
+    keys = row.keys()
+    payload = {"contest_id": contest_id}
+    payload.update({k: row[k] for k in _CONTEST_GCAL_COLS if k in keys})
+    enqueue_mirror(conn, "gcal_upsert", payload)
+
+
 def create_contest(conn: sqlite3.Connection, **fields) -> int:
     cols = ", ".join(fields.keys())
     placeholders = ", ".join("?" * len(fields))
@@ -207,6 +227,7 @@ def create_contest(conn: sqlite3.Connection, **fields) -> int:
         list(fields.values()),
     )
     _enqueue_contest_mirror(conn, cur.lastrowid)
+    _enqueue_gcal_upsert(conn, cur.lastrowid)
     conn.commit()
     return cur.lastrowid
 
@@ -218,10 +239,13 @@ def update_contest(conn: sqlite3.Connection, contest_id: int, **fields) -> None:
     vals = list(fields.values()) + [contest_id]
     conn.execute(f"UPDATE contests SET {', '.join(sets)} WHERE id=?", vals)
     _enqueue_contest_mirror(conn, contest_id)
+    _enqueue_gcal_upsert(conn, contest_id)
     conn.commit()
 
 
 def delete_contest(conn: sqlite3.Connection, contest_id: int) -> None:
+    # Remove the public calendar event too (idempotent; 404 is treated as gone).
+    enqueue_mirror(conn, "gcal_delete", {"contest_id": contest_id})
     # Delete related rows first (foreign keys)
     conn.execute("DELETE FROM config_events WHERE contest_id=?", (contest_id,))
     conn.execute("DELETE FROM stations WHERE contest_id=?", (contest_id,))

@@ -26,6 +26,13 @@ Environment=ADMIN_PASSWORD=changeme
 # Supabase (optional — leave blank to disable cloud mirror)
 Environment=SUPABASE_URL=
 Environment=SUPABASE_SERVICE_KEY=
+
+# Google Calendar push (optional — stays off until the key file below exists).
+# Writes contests to the public GCCC calendar so calendar.html shows them.
+# Setup: share the calendar with the service account's client_email ("Make
+# changes to events"), drop its JSON key at GCAL_SA_JSON, then restart.
+Environment=GCAL_CALENDAR_ID=gulfcoastcontestclub@gmail.com
+Environment=GCAL_SA_JSON=/home/pi/gccc-gcal-sa.json
 # ─────────────────────────────────────────────────────────────────────────────
 
 ExecStart=/home/pi/gccc-venv/bin/python main.py
