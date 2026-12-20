@@ -262,6 +262,7 @@ class ContestUpdate(BaseModel):
     start_utc: Optional[str] = None
     end_utc: Optional[str] = None
     notes: Optional[str] = None
+    participating: Optional[bool] = None
 
 
 @app.put("/api/contests/{contest_id}", dependencies=[Depends(_require_admin)])

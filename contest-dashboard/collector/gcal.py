@@ -121,13 +121,21 @@ def _build_body(payload: dict) -> dict | None:
     if payload.get("notes"):
         desc_bits.append(str(payload["notes"]))
     desc_bits.append("Added automatically by the GCCC contest dashboard.")
+    ext = {"private": {"gccc_contest_id": str(payload["contest_id"])}}
     body = {
         "id": event_id_for(payload["contest_id"]),
         "summary": payload.get("name") or "Contest",
         "description": "\n\n".join(desc_bits),
-        "extendedProperties": {"private": {"gccc_contest_id": str(payload["contest_id"])}},
+        "extendedProperties": ext,
         "source": {"title": "GCCC Contest Dashboard", "url": "https://contest.tavaone.com/"},
     }
+    # "GCCC participating" — paint the event red (colorId 11 = Tomato) so it reads
+    # as red in anyone's subscribed calendar, and flag it in a shared property so
+    # the public calendar.html can show the red "GCCC Participating" pill. Omitting
+    # these when not participating clears them (gcal pushes a full event body).
+    if payload.get("participating"):
+        body["colorId"] = "11"
+        ext["shared"] = {"gccc_participating": "1"}
     if payload.get("location"):
         body["location"] = str(payload["location"])
     body.update(times)

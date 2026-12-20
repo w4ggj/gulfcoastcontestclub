@@ -151,12 +151,19 @@ async function loadContests() {
         timeLine += ' – ' + fmt(e);
       }
     }
+    const partToggle = c.status !== 'complete'
+      ? `<label class="part-toggle" title="Show the red &quot;GCCC Participating&quot; pill for this contest on the public calendar"
+                style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:${c.participating ? '#a20000' : 'var(--text-muted, #667)'}; cursor:pointer; margin-right:6px;">
+           <input type="checkbox" ${c.participating ? 'checked' : ''} onchange="toggleParticipating(${c.id}, this.checked)"> GCCC participating
+         </label>`
+      : '';
     return `<div class="contest-item">
       <div class="contest-item-info">
         <span class="contest-item-name">${esc(c.name)}</span>
         <span class="contest-item-meta">${c.year} · ${esc(c.location || '')} · ${esc(c.station_callsign || '')} · ${esc(c.category || '')}${timeLine ? ' · ' + timeLine : ''}</span>
       </div>
       <div class="contest-item-actions">
+        ${partToggle}
         <span class="status-badge status-${c.status}">${c.status}</span>
         ${actions.join('')}
       </div>
@@ -301,6 +308,20 @@ window.saveContest = async function() {
 
 window.closeEditModal = function() {
   el('edit-modal').classList.add('hidden');
+};
+
+// ── GCCC participating toggle ────────────────────────────────────────────────
+window.toggleParticipating = async function(id, checked) {
+  try {
+    await api(`/api/contests/${id}`, { method: 'PUT', body: { participating: checked } });
+    toast(checked
+      ? 'Marked GCCC participating — the red pill will show on the public calendar shortly.'
+      : 'Removed GCCC participating — red pill cleared from the public calendar.', 'ok');
+    await loadContests();
+  } catch (e) {
+    toast(e.message, 'err');
+    await loadContests();  // revert the checkbox to the stored state
+  }
 };
 
 // ── Delete contest ──────────────────────────────────────────────────────────

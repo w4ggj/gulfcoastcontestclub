@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS contests (
     station_callsign TEXT,
     category        TEXT,
     notes           TEXT,
+    participating   INTEGER NOT NULL DEFAULT 0,  -- 1 = GCCC is operating this one (red pill on public calendar)
     created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
@@ -152,6 +153,7 @@ def _migrate_add_column(conn, table, column, col_type):
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     _migrate_add_column(conn, "contacts", "gridsquare", "TEXT")
+    _migrate_add_column(conn, "contests", "participating", "INTEGER NOT NULL DEFAULT 0")
     conn.commit()
     log.info("Database schema initialized at %s", DB_PATH)
 
@@ -202,7 +204,7 @@ def _enqueue_contest_mirror(conn: sqlite3.Connection, contest_id: int) -> None:
 # Fields snapshotted for the Google Calendar push (see gcal.py).
 _CONTEST_GCAL_COLS = (
     "name", "year", "location", "contest_type", "notes",
-    "start_utc", "end_utc", "status",
+    "start_utc", "end_utc", "status", "participating",
 )
 
 
