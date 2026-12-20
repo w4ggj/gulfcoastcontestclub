@@ -109,8 +109,8 @@
       <!-- Upcoming contests — Google Calendar feed -->
       <div>
         <div class="section-label">On the air</div>
-        <div class="section-title">Upcoming contests</div>
-        <p class="section-subtitle">Live from the GCCC contest calendar.</p>
+        <div class="section-title">Contests &amp; Events</div>
+        <p class="section-subtitle">The contests and events GCCC is operating. See the full calendar for everything coming up.</p>
         <div class="card">
           <div id="home-events"><div class="loading-sm">Loading events...</div></div>
           <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border);">
@@ -229,6 +229,15 @@
 
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
+  // Only events the dashboard marked "GCCC participating" (event painted red,
+  // colorId 11, plus a shared flag) show on the home page. The full calendar
+  // (calendar.html) still shows everything.
+  function isParticipating(ev) {
+    if (ev.colorId === '11') return true;
+    const shared = ev.extendedProperties && ev.extendedProperties.shared;
+    return !!(shared && shared.gccc_participating === '1');
+  }
+
   function formatDateRange(start, end) {
     const s = new Date(start.date || start.dateTime);
     const e = end.date ? new Date(new Date(end.date).getTime() - 86400000) : new Date(end.dateTime);
@@ -241,29 +250,31 @@
   async function loadHomeEvents() {
     const now = new Date().toISOString();
     const url = `https://www.googleapis.com/calendar/v3/calendars/${CALENDAR_ID}/events` +
-      `?key=${API_KEY}&timeMin=${now}&maxResults=5&singleEvents=true&orderBy=startTime` +
-      `&fields=items(summary,description,location,start,end)`;
+      `?key=${API_KEY}&timeMin=${now}&maxResults=50&singleEvents=true&orderBy=startTime` +
+      `&fields=items(summary,description,location,start,end,colorId,extendedProperties)`;
 
     try {
       const res = await fetch(url);
       const data = await res.json();
       const container = document.getElementById('home-events');
 
-      if (data.error || !data.items || data.items.length === 0) {
-        container.innerHTML = '<p class="loading-sm">No upcoming events. Check back soon.</p>';
-        // Fall back to updating stat bar with static data
-        document.getElementById('featured-event').textContent = 'ARRL Field Day';
+      // Home page shows only what GCCC is participating in; take the soonest few.
+      const items = (data.items || []).filter(isParticipating).slice(0, 5);
+
+      if (data.error || items.length === 0) {
+        container.innerHTML = '<p class="loading-sm">Nothing on the GCCC operating schedule right now. See the full calendar for every upcoming contest.</p>';
+        document.getElementById('featured-event').textContent = 'See calendar';
         return;
       }
 
-      // Update stat bar with next event name
-      const next = data.items[0];
+      // Update stat bar with next participating event name
+      const next = items[0];
       const nextTitle = (next.summary || next.title || 'See calendar');
       const nextName = nextTitle.length > 14 ? nextTitle.substring(0, 14) + '…' : nextTitle;
       document.getElementById('featured-event').textContent = nextName;
 
       // Render event list
-      container.innerHTML = data.items.map(event => {
+      container.innerHTML = items.map(event => {
         const title = event.summary || event.title || '(Untitled event)';
         const startDate = new Date(event.start.date || event.start.dateTime);
         const month = MONTHS[startDate.getMonth()];
