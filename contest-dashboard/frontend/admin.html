@@ -107,6 +107,46 @@
     </div>
   </section>
 
+  <!-- ── Events (non-contest) ──────────────────────────────────────── -->
+  <section class="admin-section">
+    <h2 class="admin-section-title">Events</h2>
+    <p class="admin-hint">Add non-contest events (club meetings, Field Day gatherings, dinners). These go straight to the public GCCC Google Calendar and show on the full calendar. Check <strong>Feature on home page</strong> to also show it in the home-page Contests &amp; Events box with the red pill.</p>
+
+    <div class="admin-card">
+      <h3 class="card-title">New Event</h3>
+      <div class="form-grid">
+        <label class="form-label" style="grid-column:1/-1">Event Title
+          <input id="ev-title" class="form-input" type="text" placeholder="GCCC Club Meeting">
+        </label>
+        <label class="form-label">Start (UTC)
+          <input id="ev-start" class="form-input" type="datetime-local">
+        </label>
+        <label class="form-label">End (UTC)
+          <input id="ev-end" class="form-input" type="datetime-local">
+        </label>
+        <label class="form-label">Location
+          <input id="ev-location" class="form-input" type="text" placeholder="Redington Beach Town Center">
+        </label>
+        <label class="form-label" style="display:flex; align-items:center; gap:8px; align-self:end;">
+          <input id="ev-featured" type="checkbox"> Feature on home page (red pill)
+        </label>
+        <label class="form-label" style="grid-column:1/-1">Notes
+          <textarea id="ev-notes" class="form-input form-textarea" rows="2"></textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" onclick="createEvent()">Create Event</button>
+      </div>
+    </div>
+
+    <div class="admin-card">
+      <h3 class="card-title">Upcoming Events</h3>
+      <div id="event-list" class="contest-list">
+        <p class="muted">Loading…</p>
+      </div>
+    </div>
+  </section>
+
   <!-- ── Import from ContestClock ──────────────────────────────────── -->
   <section class="admin-section">
     <h2 class="admin-section-title">Import from ContestClock</h2>
@@ -242,6 +282,38 @@
       <div class="form-actions">
         <button class="btn btn-outline" onclick="closeEditModal()">Cancel</button>
         <button class="btn btn-primary" onclick="saveContest()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Edit event modal ──────────────────────────────────────────── -->
+  <div id="event-edit-modal" class="edit-modal hidden">
+    <div class="edit-modal-card">
+      <h3 class="card-title">Edit Event</h3>
+      <input type="hidden" id="eev-id">
+      <div class="form-grid">
+        <label class="form-label" style="grid-column:1/-1">Event Title
+          <input id="eev-title" class="form-input" type="text">
+        </label>
+        <label class="form-label">Start (UTC)
+          <input id="eev-start" class="form-input" type="datetime-local">
+        </label>
+        <label class="form-label">End (UTC)
+          <input id="eev-end" class="form-input" type="datetime-local">
+        </label>
+        <label class="form-label">Location
+          <input id="eev-location" class="form-input" type="text">
+        </label>
+        <label class="form-label" style="display:flex; align-items:center; gap:8px; align-self:end;">
+          <input id="eev-featured" type="checkbox"> Feature on home page (red pill)
+        </label>
+        <label class="form-label" style="grid-column:1/-1">Notes
+          <textarea id="eev-notes" class="form-input form-textarea" rows="2"></textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-outline" onclick="closeEventEditModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEvent()">Save Changes</button>
       </div>
     </div>
   </div>

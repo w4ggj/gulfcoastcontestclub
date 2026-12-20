@@ -290,6 +290,63 @@ def delete_contest(contest_id: int):
     return {"ok": True}
 
 
+# ── REST: non-contest calendar events ──────────────────────────────────────
+# These only push to the public Google Calendar (never captured, never mirrored
+# to Supabase). participating=True features them on the home page (red pill).
+
+class EventCreate(BaseModel):
+    title: str
+    start_utc: Optional[str] = None
+    end_utc: Optional[str] = None
+    location: Optional[str] = None
+    notes: Optional[str] = None
+    participating: Optional[bool] = None
+
+
+class EventUpdate(BaseModel):
+    title: Optional[str] = None
+    start_utc: Optional[str] = None
+    end_utc: Optional[str] = None
+    location: Optional[str] = None
+    notes: Optional[str] = None
+    participating: Optional[bool] = None
+
+
+@app.get("/api/events")
+def list_events():
+    return [dict(r) for r in db.list_events(get_conn())]
+
+
+@app.post("/api/events", status_code=201, dependencies=[Depends(_require_admin)])
+def create_event(body: EventCreate):
+    conn = get_conn()
+    eid = db.create_event(conn, **body.model_dump(exclude_none=True))
+    return {"id": eid}
+
+
+@app.put("/api/events/{event_id}", dependencies=[Depends(_require_admin)])
+def update_event(event_id: int, body: EventUpdate):
+    conn = get_conn()
+    e = db.get_event(conn, event_id)
+    if e is None:
+        raise HTTPException(404, "Event not found")
+    fields = body.model_dump(exclude_none=True)
+    if not fields:
+        raise HTTPException(400, "No fields to update")
+    db.update_event(conn, event_id, **fields)
+    return {"ok": True}
+
+
+@app.delete("/api/events/{event_id}", dependencies=[Depends(_require_admin)])
+def delete_event(event_id: int):
+    conn = get_conn()
+    e = db.get_event(conn, event_id)
+    if e is None:
+        raise HTTPException(404, "Event not found")
+    db.delete_event(conn, event_id)
+    return {"ok": True}
+
+
 @app.post("/api/contests/{contest_id}/start", dependencies=[Depends(_require_admin)])
 async def start_contest(contest_id: int):
     conn = get_conn()

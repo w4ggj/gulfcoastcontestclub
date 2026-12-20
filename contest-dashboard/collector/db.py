@@ -140,6 +140,21 @@ CREATE TABLE IF NOT EXISTS imported_log_scores (
     imported_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
     UNIQUE(contest_id, operator)
 );
+
+-- Non-contest events (club meetings, Field Day gatherings, dinners). These only
+-- ever push to the public Google Calendar — never captured, never mirrored to
+-- Supabase. participating=1 features them on the home page (red pill), same
+-- signal as a participating contest.
+CREATE TABLE IF NOT EXISTS calendar_events (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    title         TEXT NOT NULL,
+    start_utc     TEXT,
+    end_utc       TEXT,
+    location      TEXT,
+    notes         TEXT,
+    participating INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
 """
 
 
@@ -283,6 +298,64 @@ def set_contest_status(conn: sqlite3.Connection, contest_id: int, status: str, *
     vals.append(contest_id)
     conn.execute(f"UPDATE contests SET {', '.join(sets)} WHERE id=?", vals)
     _enqueue_contest_mirror(conn, contest_id)
+    conn.commit()
+
+
+# ── Calendar events (non-contest) ────────────────────────────────────────────
+
+# Fields snapshotted for the Google Calendar push (see gcal.py _build_event_body).
+_EVENT_GCAL_COLS = ("title", "start_utc", "end_utc", "location", "notes", "participating")
+
+
+def _enqueue_event_gcal_upsert(conn: sqlite3.Connection, event_id: int) -> None:
+    row = conn.execute("SELECT * FROM calendar_events WHERE id=?", (event_id,)).fetchone()
+    if row is None:
+        return
+    keys = row.keys()
+    payload = {"event_id": event_id}
+    payload.update({k: row[k] for k in _EVENT_GCAL_COLS if k in keys})
+    enqueue_mirror(conn, "gcal_event_upsert", payload)
+
+
+def list_events(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute("SELECT * FROM calendar_events ORDER BY start_utc").fetchall()
+
+
+def get_event(conn: sqlite3.Connection, event_id: int) -> Optional[sqlite3.Row]:
+    return conn.execute("SELECT * FROM calendar_events WHERE id=?", (event_id,)).fetchone()
+
+
+def create_event(conn: sqlite3.Connection, **fields) -> int:
+    cols = ", ".join(fields.keys())
+    placeholders = ", ".join("?" * len(fields))
+    cur = conn.execute(
+        f"INSERT INTO calendar_events ({cols}) VALUES ({placeholders})",
+        list(fields.values()),
+    )
+    _enqueue_event_gcal_upsert(conn, cur.lastrowid)
+    conn.commit()
+    return cur.lastrowid
+
+
+def update_event(conn: sqlite3.Connection, event_id: int, **fields) -> None:
+    if not fields:
+        return
+    sets = [f"{k}=?" for k in fields]
+    vals = list(fields.values()) + [event_id]
+    conn.execute(f"UPDATE calendar_events SET {', '.join(sets)} WHERE id=?", vals)
+    _enqueue_event_gcal_upsert(conn, event_id)
+    conn.commit()
+
+
+def delete_event(conn: sqlite3.Connection, event_id: int) -> None:
+    # Drop any still-pending upsert so it can't re-create the event after delete.
+    conn.execute(
+        "DELETE FROM mirror_queue WHERE operation='gcal_event_upsert' "
+        "AND json_extract(payload, '$.event_id') = ?",
+        (event_id,),
+    )
+    enqueue_mirror(conn, "gcal_event_delete", {"event_id": event_id})
+    conn.execute("DELETE FROM calendar_events WHERE id=?", (event_id,))
     conn.commit()
 
 

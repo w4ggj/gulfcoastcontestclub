@@ -32,6 +32,7 @@ window.handleLogin = async function(e) {
     sessionStorage.setItem('gccc_admin_token', _token);
     hideLogin();
     await loadContests();
+    await loadEvents();
   } catch (err) {
     errEl.textContent = err.message;
     errEl.style.display = 'block';
@@ -61,6 +62,7 @@ window.handleLogout = async function() {
       if (res.ok) {
         hideLogin();
         await loadContests();
+        await loadEvents();
         return;
       }
     } catch (_) {}
@@ -331,6 +333,149 @@ window.deleteContest = async function(id, name) {
     await api(`/api/contests/${id}`, { method: 'DELETE' });
     toast('Contest deleted.', 'ok');
     await loadContests();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+};
+
+// ── Events (non-contest) ──────────────────────────────────────────────────────
+async function loadEvents() {
+  let events;
+  try {
+    events = await api('/api/events');
+  } catch (e) {
+    el('event-list').innerHTML = `<p class="muted">Could not load events: ${e.message}</p>`;
+    return;
+  }
+  const now = Date.now();
+  const toD = s => new Date(s.endsWith('Z') ? s : s + 'Z');
+  // Keep events that haven't fully ended more than a day ago; soonest first.
+  const upcoming = events
+    .filter(ev => {
+      const ref = ev.end_utc || ev.start_utc;
+      return !ref || toD(ref).getTime() >= now - 86400000;
+    })
+    .sort((a, b) => {
+      const da = a.start_utc ? toD(a.start_utc) : new Date('9999');
+      const db = b.start_utc ? toD(b.start_utc) : new Date('9999');
+      return da - db;
+    });
+  el('event-list').innerHTML = upcoming.length
+    ? upcoming.map(renderEvent).join('')
+    : '<p class="muted">No events yet. Create one above.</p>';
+}
+
+function renderEvent(ev) {
+  let timeLine = '';
+  if (ev.start_utc) {
+    const s = new Date(ev.start_utc.endsWith('Z') ? ev.start_utc : ev.start_utc + 'Z');
+    const fmt = d => d.toLocaleDateString('en-US', {month:'short', day:'numeric'}) + ' ' +
+                     d.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
+    timeLine = fmt(s);
+    if (ev.end_utc) {
+      const e = new Date(ev.end_utc.endsWith('Z') ? ev.end_utc : ev.end_utc + 'Z');
+      timeLine += ' – ' + fmt(e);
+    }
+  }
+  const meta = [esc(ev.location || ''), timeLine].filter(Boolean).join(' · ');
+  const color = ev.participating ? '#a20000' : 'var(--text-muted, #667)';
+  const featured = ev.participating
+    ? '<span class="status-badge" style="background:#c0202a;color:#fff;">Featured</span>' : '';
+  return `<div class="contest-item">
+    <div class="contest-item-info">
+      <span class="contest-item-name">${esc(ev.title)}</span>
+      <span class="contest-item-meta">${meta}</span>
+    </div>
+    <div class="contest-item-actions">
+      <label class="part-toggle" title="Feature this event on the home page"
+             style="display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:${color}; cursor:pointer; margin-right:6px;">
+        <input type="checkbox" ${ev.participating ? 'checked' : ''} onchange="toggleEventParticipating(${ev.id}, this.checked)"> Home page
+      </label>
+      ${featured}
+      <button class="btn btn-outline btn-sm" onclick="editEvent(${ev.id})">Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteEvent(${ev.id}, '${esc(ev.title).replace(/'/g, "\\'")}')">Delete</button>
+    </div>
+  </div>`;
+}
+
+window.createEvent = async function() {
+  const body = {
+    title:     val('ev-title'),
+    start_utc: val('ev-start')    || undefined,
+    end_utc:   val('ev-end')      || undefined,
+    location:  val('ev-location') || undefined,
+    notes:     val('ev-notes')    || undefined,
+    participating: el('ev-featured').checked || undefined,
+  };
+  if (!body.title) { toast('Event title is required.', 'err'); return; }
+  if (!body.start_utc) { toast('Start date/time is required.', 'err'); return; }
+  try {
+    await api('/api/events', { method: 'POST', body });
+    toast('Event created — it will show on the public calendar shortly.', 'ok');
+    ['ev-title','ev-start','ev-end','ev-location','ev-notes'].forEach(id => { if (el(id)) el(id).value = ''; });
+    el('ev-featured').checked = false;
+    await loadEvents();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+};
+
+window.toggleEventParticipating = async function(id, checked) {
+  try {
+    await api(`/api/events/${id}`, { method: 'PUT', body: { participating: checked } });
+    toast(checked ? 'Event featured on the home page.' : 'Event removed from the home page.', 'ok');
+    await loadEvents();
+  } catch (e) {
+    toast(e.message, 'err');
+    await loadEvents();
+  }
+};
+
+window.editEvent = async function(id) {
+  let events;
+  try { events = await api('/api/events'); } catch (e) { toast(e.message, 'err'); return; }
+  const ev = events.find(x => x.id === id);
+  if (!ev) { toast('Event not found.', 'err'); return; }
+  el('eev-id').value       = ev.id;
+  el('eev-title').value    = ev.title || '';
+  el('eev-start').value    = (ev.start_utc || '').replace('Z','').slice(0,16);
+  el('eev-end').value      = (ev.end_utc || '').replace('Z','').slice(0,16);
+  el('eev-location').value = ev.location || '';
+  el('eev-notes').value    = ev.notes || '';
+  el('eev-featured').checked = !!ev.participating;
+  el('event-edit-modal').classList.remove('hidden');
+};
+
+window.saveEvent = async function() {
+  const id = el('eev-id').value;
+  const body = {
+    title:     val('eev-title')    || undefined,
+    start_utc: val('eev-start')    || undefined,
+    end_utc:   val('eev-end')      || undefined,
+    location:  val('eev-location') || undefined,
+    notes:     val('eev-notes')    || undefined,
+    participating: el('eev-featured').checked,
+  };
+  try {
+    await api(`/api/events/${id}`, { method: 'PUT', body });
+    toast('Event updated.', 'ok');
+    el('event-edit-modal').classList.add('hidden');
+    await loadEvents();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+};
+
+window.closeEventEditModal = function() {
+  el('event-edit-modal').classList.add('hidden');
+};
+
+window.deleteEvent = async function(id, title) {
+  if (!confirm(`Delete event "${title}"? This removes it from the public calendar.`)) return;
+  try {
+    await api(`/api/events/${id}`, { method: 'DELETE' });
+    toast('Event deleted.', 'ok');
+    await loadEvents();
   } catch (e) {
     toast(e.message, 'err');
   }

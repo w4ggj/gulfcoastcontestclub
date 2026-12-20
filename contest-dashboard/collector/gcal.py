@@ -62,6 +62,11 @@ def event_id_for(contest_id: int) -> str:
     return f"gcccontest{int(contest_id)}"
 
 
+def event_cal_id(event_id: int) -> str:
+    """Calendar event id for a non-contest event (own namespace, base32hex-valid)."""
+    return f"gccevent{int(event_id)}"
+
+
 # ── Time handling ───────────────────────────────────────────────────────────
 
 def _parse(dt_str: str):
@@ -142,6 +147,35 @@ def _build_body(payload: dict) -> dict | None:
     return body
 
 
+def _build_event_body(payload: dict) -> dict | None:
+    """Body for a non-contest calendar event (club meeting, Field Day, etc.)."""
+    times = _event_times(payload.get("start_utc"), payload.get("end_utc"))
+    if times is None:
+        return None
+    desc_bits = []
+    if payload.get("notes"):
+        desc_bits.append(str(payload["notes"]))
+    if payload.get("location"):
+        desc_bits.append(f"Location: {payload['location']}")
+    desc_bits.append("Added automatically by the GCCC contest dashboard.")
+    ext = {"private": {"gccc_event_id": str(payload["event_id"])}}
+    body = {
+        "id": event_cal_id(payload["event_id"]),
+        "summary": payload.get("title") or "GCCC Event",
+        "description": "\n\n".join(desc_bits),
+        "extendedProperties": ext,
+        "source": {"title": "GCCC Contest Dashboard", "url": "https://contest.tavaone.com/"},
+    }
+    # Featured on the home page → same red signal as a participating contest.
+    if payload.get("participating"):
+        body["colorId"] = "11"
+        ext["shared"] = {"gccc_participating": "1", "gccc_kind": "event"}
+    if payload.get("location"):
+        body["location"] = str(payload["location"])
+    body.update(times)
+    return body
+
+
 # ── Auth + HTTP (sync; run off the event loop) ──────────────────────────────
 
 def _token() -> str:
@@ -162,23 +196,31 @@ def _sync_push(op: str, payload: dict) -> None:
 
     cal = GCAL_CALENDAR_ID  # httpx quotes the path segment
     headers = {"Authorization": f"Bearer {_token()}"}
-    cid = payload["contest_id"]
-    eid = event_id_for(cid)
+
+    # Which calendar event id + body builder depending on the op's object.
+    if op in ("gcal_event_upsert", "gcal_event_delete"):
+        eid = event_cal_id(payload["event_id"])
+        build = _build_event_body
+        label = "event %s" % payload.get("event_id")
+    else:
+        eid = event_id_for(payload["contest_id"])
+        build = _build_body
+        label = "contest %s" % payload.get("contest_id")
 
     with httpx.Client(timeout=20) as http:
-        if op == "gcal_delete":
+        if op in ("gcal_delete", "gcal_event_delete"):
             r = http.delete(f"{_API}/{cal}/events/{eid}", headers=headers)
             # 404/410 = already gone; treat as success.
             if r.status_code not in (200, 204, 404, 410):
                 raise RuntimeError(f"gcal delete {r.status_code}: {r.text[:300]}")
             return
 
-        # gcal_upsert
-        body = _build_body(payload)
+        # upsert (gcal_upsert / gcal_event_upsert)
+        body = build(payload)
         if body is None:
             # No start date yet — nothing to place. Ack so it leaves the queue;
             # a later edit that adds dates will enqueue a fresh upsert.
-            log.info("gcal: contest %s has no start_utc, skipping calendar push", cid)
+            log.info("gcal: %s has no start_utc, skipping calendar push", label)
             return
         # Insert with our fixed id; if it already exists (409) fall back to update.
         r = http.post(f"{_API}/{cal}/events", headers=headers, json=body)
