@@ -151,13 +151,22 @@
   const API_KEY = 'AIzaSyDN-MKbtXNPAeJZ5oYjDy7pdM3Uj9zw-EA';
   const CALENDAR_ID = encodeURIComponent('gulfcoastcontestclub@gmail.com');
 
-  const PARTICIPATING_PILL = ' <span class="badge badge-participating">GCCC Participating</span>';
-  // The dashboard marks a contest "GCCC participating" by painting its calendar
-  // event red (colorId 11 = Tomato) plus a shared flag. Either signal shows the pill.
+  // The dashboard paints a participating contest / featured event red (colorId 11
+  // = Tomato) plus a shared flag. Either signal shows a pill.
   function isParticipating(ev) {
     if (ev.colorId === '11') return true;
     const shared = ev.extendedProperties && ev.extendedProperties.shared;
     return !!(shared && shared.gccc_participating === '1');
+  }
+  // Contests read "GCCC Participating"; non-contest events read "GCCC Event".
+  // Prefer the shared kind flag, fall back to the event id prefix (always returned).
+  function pillFor(ev) {
+    if (!isParticipating(ev)) return '';
+    const shared = ev.extendedProperties && ev.extendedProperties.shared;
+    let kind = shared && shared.gccc_kind;
+    if (!kind) kind = String(ev.id || '').indexOf('gcccontest') === 0 ? 'contest' : 'event';
+    const label = kind === 'contest' ? 'GCCC Participating' : 'GCCC Event';
+    return ` <span class="badge badge-participating">${label}</span>`;
   }
 
   function switchTab(tab, el) {
@@ -183,7 +192,7 @@
     const now = new Date().toISOString();
     const url = `https://www.googleapis.com/calendar/v3/calendars/${CALENDAR_ID}/events` +
       `?key=${API_KEY}&timeMin=${now}&maxResults=20&singleEvents=true&orderBy=startTime` +
-      `&fields=items(summary,description,location,start,end,colorId,extendedProperties)`;
+      `&fields=items(id,summary,description,location,start,end,colorId,extendedProperties)`;
 
     try {
       const res = await fetch(url);
@@ -204,7 +213,7 @@
 
       container.innerHTML = data.items.map(event => {
         const title = event.summary || event.title || '(Untitled event)';
-        const pill = isParticipating(event) ? PARTICIPATING_PILL : '';
+        const pill = pillFor(event);
         const dateRange = formatDateRange(event.start, event.end);
         // Strip HTML tags from description if present
         const rawDesc = event.description || '';
@@ -253,7 +262,7 @@
     const now = new Date().toISOString();
     const url = `https://www.googleapis.com/calendar/v3/calendars/${CALENDAR_ID}/events` +
       `?key=${API_KEY}&timeMin=${now}&maxResults=250&singleEvents=true&orderBy=startTime` +
-      `&fields=items(summary,description,start,end,colorId,extendedProperties)`;
+      `&fields=items(id,summary,description,start,end,colorId,extendedProperties)`;
     try {
       const res = await fetch(url);
       const data = await res.json();
@@ -277,7 +286,7 @@
           html += `<tr class="month-header"><td colspan="4">${mk}</td></tr>`;
         }
         const name = ev.summary || '(Untitled)';
-        const pill = isParticipating(ev) ? PARTICIPATING_PILL : '';
+        const pill = pillFor(ev);
         const ru = rulesUrl(ev.description);
         const nameCell = (ru
           ? `${name} <a href="${ru}" target="_blank" rel="noopener" style="font-size:12px;font-weight:400;color:var(--green-primary);">Rules ↗</a>`
